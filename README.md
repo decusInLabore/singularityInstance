@@ -528,8 +528,52 @@ To keep your old work, quit the app (`claude-science stop`) and add it to Claude
 Only needed if you have to add system-level software. Day-to-day work uses the prebuilt image
 from [step 1.2](#12-get-the-container-image).
 
-Building requires **root**, which you do not have on the cluster. On Linux with `sudo`, skip
-to [A.3](#a3-build-the-container). On Windows or Mac, build inside a Vagrant VM.
+There are two routes:
+
+- **On NEMO, without root** ([A.0](#a0-build-on-nemo-without-root)). This is how the v4 image
+  was built and checked against v3.
+- **With root**, on Linux with `sudo` ([A.3](#a3-build-the-container)) or inside a Vagrant VM on
+  Windows/Mac ([A.1](#a1-prerequisites)–[A.3](#a3-build-the-container)).
+
+### A.0 Build on NEMO without root
+
+NEMO has `Apptainer/1.4.2`, which can build rootlessly with `--fakeroot`. Users have no
+`/etc/subuid` entry there, so Apptainer also needs the `fakeroot` command, or `apt-get` fails in
+`%post`. The scripts in [`build_nemo/`](build_nemo/) do the whole job as Slurm jobs; the
+definition file is used unchanged.
+
+```bash
+mkdir -p $BUILD/logs && cd $BUILD          # any large directory on /nemo
+cp <repo>/build_nemo/*.sh <repo>/definition_files/r450.python310.ubuntu.22.04.v4.def .
+
+sbatch install_fakeroot.sh                 # once: compiles ./fakeroot (~2 min)
+sbatch --export=ALL,DEF=r450.python310.ubuntu.22.04.v4.def,NAME=r450.python310.ubuntu.22.04.v4 build_sif.sh
+                                           # ~30 min on 32 cores -> *.raw.sif
+sbatch --export=ALL,NAME=r450.python310.ubuntu.22.04.v4 fix_permissions.sh
+                                           # -> r450.python310.ubuntu.22.04.v4.sif
+sbatch --export=ALL,REF=/flask/apps/containers/all-singularity-images/r450.python310.ubuntu.22.04.v3.sif,NEW=r450.python310.ubuntu.22.04.v4.sif compare_to_reference.sh
+```
+
+Why the extra steps:
+
+- **`fix_permissions.sh`**: under fakeroot, a file's final `chmod` is only recorded in
+  fakeroot's database, so ~20 files keep a temporary mode (e.g. `/etc/inputrc` 600, R's KaTeX
+  help directory 700). Unreadable to users, that would change readline key bindings and R help
+  maths rendering. The script restores the modes of a root build.
+- **Ownership**: files that a root build gives to service groups (`shadow`, `utmp`, `staff`,
+  `man`) are `root:root` in a fakeroot build. This has no effect when you run the container as
+  yourself.
+- **Stalled `apt-get`**: if the build log stops growing for more than 20 min at an `apt-get`
+  step, a mirror connection has hung. `scancel` and resubmit, optionally `--exclude=<node>`.
+
+Result of the v4 check against v3 (`compare_to_reference.sh`): identical system packages (981),
+Python packages (456) and R base library (83 packages); same R/Python/Jupyter/Quarto/code-server/
+TeX/CUDA/GDAL/bwrap versions, rpy2 round trip, kernels, locale and `PATH`. The only differences
+are newer releases of components the definition file doesn't pin (renv, rpy2, AWS CLI, conda,
+OpenJDK, an NVIDIA firmware package), which any rebuild picks up, and `claude` replacing
+`claude-science`.
+
+On Windows or Mac without NEMO access, build inside a Vagrant VM as below.
 
 ### A.1 Prerequisites
 
