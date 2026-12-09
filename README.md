@@ -49,7 +49,7 @@ HTTPS, and you use Claude in your normal browser tab at claude.ai.
 | 4b | login node (window 3) | `ssh -i ~/.ssh/id_rsa <user>@<node_id>` (no `-L` needed) |
 | 5 | compute node (both) | `ml Singularity/3.6.4` → `singularity shell ...` → `source ../envs/demo_venv_310/bin/activate` → `export RENV_PATHS_*` |
 | 6 | container (window 2) | `jupyter notebook --no-browser --port=8888 --ip=127.0.0.1` |
-| 7 | container (window 3) | **Claude Science in Claude:** paste the *Add compute* command from claude.ai/science · **Claude Code in the browser:** `claude remote-control` · **Claude Code in the terminal:** `claude` |
+| 7 | container (window 3) | **Claude Science:** paste the *Add compute* command from claude.ai/science ([4.1](#41-claude-science-in-claude-browser-running-on-the-container)) · **Claude Code CLI:** `claude` ([4.2](#42-claude-code-in-the-terminal-cli-running-in-the-container)) · **Claude Code in the browser:** `claude remote-control` ([4.3](#43-claude-code-in-the-browser-remote-control-running-in-the-container)) |
 
 Then in your **local** browser: the tokenised `http://127.0.0.1:8888/...` URL Jupyter prints,
 and [claude.ai/science](https://claude.ai/science) (or [claude.ai/code](https://claude.ai/code))
@@ -309,96 +309,167 @@ Open `singularityInstance/example_python_R_notebooks/Seurat_to_anndata_conversio
 
 ## 4. Start Claude (no port needed)
 
-Repeat [step 2.4](#24-tunnel-in-and-enter-the-container) in **window 3**, but without the
-`-L` port forward — Claude connects out from the compute node over HTTPS:
+The v4 image replaces `claude-science serve --no-browser --dangerously-no-sandbox --port 8889`.
+Claude needs **no SSH port forward**: the container connects *out* from the compute node over
+HTTPS, and you work in your normal browser at claude.ai (or in the terminal).
+
+Every route below starts the same way, in **window 3** of your screen session, with the
+interactive job from [step 2.3](#23-claim-an-interactive-compute-node-window-1) running in
+window 1. Each block is complete and can be copied as is; replace `<username>`/`<node_id>`.
+
+> Until the v4 image is published under `/flask`, use the test build:
+> `SIF=/nemo/stp/babs/working/boeings/projects/boeings/stefan.boeing/singularity_test/build_v4/r450.python310.ubuntu.22.04.v4.sif`
+
+### 4.0 One-time preparation
+
+Do this once per user, after [step 1.5](#15-move-claudes-data-off-your-home-quota):
 
 ```bash
-ssh -i ~/.ssh/id_rsa <username>@<node_id>
-# Crick example:
-ssh -i ~/.ssh/id_rsa boeings@gl410
+ml Singularity/3.6.4
+# Install the updatable copy of Claude Code into your host home (~/.local/bin/claude).
+# Afterwards it updates itself; the image's copy is only a fallback.
+singularity run --bind /nemo:/nemo,/camp:/camp $SIF claude-update
+singularity run --bind /nemo:/nemo,/camp:/camp $SIF claude-which    # -> Active binary: ~/.local/bin/claude
 ```
 
-<details>
-<summary>Full copy-paste block for window 3</summary>
+### 4.1 Claude Science in Claude (browser), running on the container
 
 ```bash
-# from the login node, in a fresh screen window (Ctrl-a c)
-ssh -i ~/.ssh/id_rsa boeings@gl410
+# --- on the login node, in screen window 3 (Ctrl-a c) ---
+ssh -i ~/.ssh/id_rsa <username>@<node_id>          # e.g. boeings@gl410 -- no -L needed
 
+# --- on the compute node: start the container ---
 cd $PROJECT/scripts
 ml Singularity/3.6.4
+SIF=/flask/apps/containers/all-singularity-images/r450.python310.ubuntu.22.04.v4.sif
+singularity shell --bind /nemo:/nemo,/camp:/camp,/flask:/flask $SIF   # add --nv on a GPU node
 
-# add --nv if you are on a GPU allocation
-singularity shell --bind /nemo:/nemo,/camp:/camp,/flask:/flask $SIF
-
+# --- inside the container: same environment as Jupyter ---
 source ../envs/demo_venv_310/bin/activate
-
 export R_LIBS_USER=/nemo/lab/rouhanif/home/users/boeings/R/library/
 export RENV_PATHS_LIBRARY=/nemo/stp/babs/working/boeings/package_caches/R/library/
 export RENV_PATHS_CACHE=/nemo/stp/babs/working/boeings/package_caches/renv/cache/
 export RENV_PATHS_ROOT=/nemo/stp/babs/working/boeings/package_caches/renv/
+cd $PROJECT
+which claude && claude --version                    # ~/.local/bin/claude once updated, else /usr/local/bin/claude
+
+# --- connect this container to Claude Science ---
+# In your LOCAL browser: claude.ai/science -> open a Claude Science chat, send a message,
+# select the computer icon at the top (Compute) -> Add compute -> copy the command.
+# Paste that command here, inside the container, and run it:
+<paste the Add compute command here>
+# Sign in with the same Claude account when asked, and answer yes to the questions.
+# Leave this window running: Claude's code runs here for as long as it is open.
 ```
 
-</details>
+Then, back in the browser:
 
-The v4 image gives you three ways to use Claude from this shell. They replace
-`claude-science serve --no-browser --dangerously-no-sandbox --port 8889`.
+1. In **Add compute**, pick this machine (named after the compute node) and select **Connect**.
+2. When Claude asks in the chat, select **Allow**.
+3. Tell Claude where your data is, e.g. *"Plot the counts in /nemo/lab/.../data"*. Claude's
+   code now runs in this container, with its R 4.5.0, Python 3.10, your venv and renv paths.
 
-### 4.1 Claude Science in Claude (browser)
+Notes:
 
-1. In your local browser, open [claude.ai/science](https://claude.ai/science) and turn on
-   Claude Science (on Team/Enterprise plans an Owner turns it on first, including **Remote
-   compute**).
-2. Send a message in a Claude Science chat, select the computer icon at the top
-   (**Compute**), then **Add compute**, and copy the command shown there.
-3. Paste and run that command **in window 3, inside the container**. Sign in with the same
-   Claude account and answer yes to the questions.
-4. Back in **Add compute**, pick this machine, select **Connect**, then **Allow** in the chat.
-5. Tell Claude where your data is, e.g. *"Plot the counts in /nemo/lab/.../data"*.
+- On Team/Enterprise plans an Owner must first turn on Claude Science and **Remote compute**
+  for the organization.
+- Claude's docs say to run the command on the login node. On NEMO, run it on the compute node,
+  inside the container as above, so the work stays inside your allocation. The connection ends
+  when the `srun` job ends; detach with `Ctrl-a d` to keep it running while you are away.
+- In a new chat, Claude asks to use the machine you used last; select **Allow**. If the machine
+  is missing from the list, run the *Add compute* command again in this window.
+- The compute node needs outbound HTTPS to `api.anthropic.com`, `platform.claude.com`,
+  `claude.ai` and `downloads.claude.ai` (plus `pypi.org`, `files.pythonhosted.org`,
+  `conda.anaconda.org`, `github.com`, `*.githubusercontent.com` to install packages). The
+  connection sandboxes Claude's code with bubblewrap, which the image provides (0.12).
 
-Claude Science's own docs say to run the command on the login node. On NEMO, run it on the
-compute node from step 2.3 instead, inside this container, so Claude's code runs with the
-container's R and Python and stays inside your allocation. The connection ends when the job ends.
-
-> The compute node needs outbound HTTPS to `api.anthropic.com`, `platform.claude.com`,
-> `claude.ai` and `downloads.claude.ai` (plus `pypi.org`, `files.pythonhosted.org`,
-> `conda.anaconda.org`, `github.com`, `*.githubusercontent.com` to install packages).
-> The connection uses bubblewrap to sandbox Claude's code; the image builds bubblewrap 0.12.
-
-### 4.2 Claude Code in the browser (Remote Control)
+### 4.2 Claude Code in the terminal (CLI), running in the container
 
 ```bash
+# --- on the login node, in screen window 3 (Ctrl-a c) ---
+ssh -i ~/.ssh/id_rsa <username>@<node_id>          # e.g. boeings@gl410 -- no -L needed
+
+# --- on the compute node: start the container ---
+cd $PROJECT/scripts
+ml Singularity/3.6.4
+SIF=/flask/apps/containers/all-singularity-images/r450.python310.ubuntu.22.04.v4.sif
+singularity shell --bind /nemo:/nemo,/camp:/camp,/flask:/flask $SIF   # add --nv on a GPU node
+
+# --- inside the container: same environment as Jupyter ---
+source ../envs/demo_venv_310/bin/activate
+export R_LIBS_USER=/nemo/lab/rouhanif/home/users/boeings/R/library/
+export RENV_PATHS_LIBRARY=/nemo/stp/babs/working/boeings/package_caches/R/library/
+export RENV_PATHS_CACHE=/nemo/stp/babs/working/boeings/package_caches/renv/cache/
+export RENV_PATHS_ROOT=/nemo/stp/babs/working/boeings/package_caches/renv/
 cd $PROJECT
-claude remote-control          # or: apptainer run $SIF remote-control
+which claude && claude --version                    # ~/.local/bin/claude once updated, else /usr/local/bin/claude
+
+# --- first time only: sign in (headless node) ---
+claude
+#   choose to sign in with your Claude (claude.ai) account; it prints a URL --
+#   open it in your LOCAL browser, approve, paste the code back into the terminal.
+#   (Or type /login inside Claude Code.) Then /exit.
+
+# --- every time ---
+claude                       # interactive Claude Code in $PROJECT
+claude -c                    # continue the last conversation in this directory
+claude -p "summarise the R scripts in ./scripts"   # one-shot, non-interactive
 ```
 
-Open the URL it prints, or find the session at [claude.ai/code](https://claude.ai/code). The
-first time, run `claude` once and use `/login` to sign in with your claude.ai account.
-
-### 4.3 Claude Code in the terminal
+From outside an interactive container shell, the runscript does the same in one line:
 
 ```bash
-cd $PROJECT
-claude                         # or: apptainer run $SIF claude
+singularity run --bind /nemo:/nemo,/camp:/camp,/flask:/flask $SIF claude
 ```
 
 > `claude` needs no `--dangerously-no-sandbox`: Claude Code's sandbox is off by default and
-> asks for permission instead. If you turn it on with `/sandbox` and it fails inside the
-> container, set `enableWeakerNestedSandbox` in its sandbox settings.
+> asks you before running commands instead. If you turn the sandbox on with `/sandbox` and it
+> fails inside the container, set `enableWeakerNestedSandbox` in its sandbox settings.
+
+### 4.3 Claude Code in the browser (Remote Control), running in the container
+
+Same as 4.2, but serve the session to [claude.ai/code](https://claude.ai/code):
+
+```bash
+# --- on the login node, in screen window 3 (Ctrl-a c) ---
+ssh -i ~/.ssh/id_rsa <username>@<node_id>          # e.g. boeings@gl410 -- no -L needed
+
+# --- on the compute node: start the container ---
+cd $PROJECT/scripts
+ml Singularity/3.6.4
+SIF=/flask/apps/containers/all-singularity-images/r450.python310.ubuntu.22.04.v4.sif
+singularity shell --bind /nemo:/nemo,/camp:/camp,/flask:/flask $SIF   # add --nv on a GPU node
+
+# --- inside the container: same environment as Jupyter ---
+source ../envs/demo_venv_310/bin/activate
+export R_LIBS_USER=/nemo/lab/rouhanif/home/users/boeings/R/library/
+export RENV_PATHS_LIBRARY=/nemo/stp/babs/working/boeings/package_caches/R/library/
+export RENV_PATHS_CACHE=/nemo/stp/babs/working/boeings/package_caches/renv/cache/
+export RENV_PATHS_ROOT=/nemo/stp/babs/working/boeings/package_caches/renv/
+cd $PROJECT
+which claude && claude --version                    # ~/.local/bin/claude once updated, else /usr/local/bin/claude
+
+claude remote-control        # sign in first as in 4.2 if you haven't yet
+#   prints a session URL -- open it in your LOCAL browser, or find the
+#   session (named after the compute node) at claude.ai/code. Ctrl-C stops it.
+```
+
+One-line equivalent: `singularity run --bind /nemo:/nemo,/camp:/camp,/flask:/flask $SIF remote-control`
 
 ### 4.4 Updating Claude without rebuilding the image
 
-The image contains a fallback copy at `/usr/local/bin/claude`. A copy in your host home
-(`~/.local/bin/claude`) takes priority, so install that once:
+The image contains a fallback copy at `/usr/local/bin/claude`. The copy in your host home
+(`~/.local/bin/claude`, installed in [4.0](#40-one-time-preparation)) takes priority and keeps
+itself up to date; `claude update` forces an update and `claude-which` shows which copy runs:
 
 ```bash
-apptainer run $SIF claude-update    # installs/updates ~/.local/bin/claude on the host
-apptainer run $SIF claude-which     # shows which copy is active and its version
+singularity run --bind /nemo:/nemo,/camp:/camp $SIF claude-which
+claude update                # inside the container
 ```
 
-From then on Claude Code auto-updates itself, and `claude update` works too — no rebuild
-needed. The *Add compute* command for Claude Science also installs into your home folder, so
-re-run it from the Claude UI whenever you want the newest version.
+The *Add compute* connection for Claude Science also installs into your home folder; re-run
+the command from the Claude UI to pick up a newer version. No image rebuild is needed for
+either.
 
 ---
 
@@ -450,8 +521,8 @@ pip install -r venv.lock                     # or restore from the lock file
 | No R kernel in Jupyter | Install `IRkernel` as in [step 1.6](#16-install-the-r-kernel-for-jupyter). |
 | R cannot find packages | The `export R_LIBS_USER` / `RENV_PATHS_*` block was not run in *this* shell. |
 | Home quota full, or Claude fails to start | Move `~/.claude` and `~/.local/share/claude` to scratch as in [step 1.5](#15-move-claudes-data-off-your-home-quota). |
-| `claude: command not found` | You are on the v3 image. Use the v4 image, or run `apptainer run $SIF claude-update` once. |
-| Machine doesn't appear in **Add compute**, or stops responding | Run the *Add compute* command again in window 3. Check that the compute node has outbound HTTPS (see [4.1](#41-claude-science-in-claude-browser)) and that the `srun` job is still running. |
+| `claude: command not found` | You are on the v3 image. Use the v4 image, or run `singularity run $SIF claude-update` once ([4.0](#40-one-time-preparation)). |
+| Machine doesn't appear in **Add compute**, or stops responding | Run the *Add compute* command again in window 3. Check that the compute node has outbound HTTPS (see [4.1](#41-claude-science-in-claude-browser-running-on-the-container)) and that the `srun` job is still running. |
 | *Add compute* asks for `sudo` to install bubblewrap | Shouldn't happen inside the v4 image (bubblewrap 0.12 is built in). Check you are inside the container (`bwrap --version`). |
 | GPU not visible (`nvidia-smi` fails) | Container started without `--nv`, or the job is on a CPU partition. |
 
