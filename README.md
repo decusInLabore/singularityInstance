@@ -384,7 +384,7 @@ export RENV_PATHS_LIBRARY=/nemo/stp/babs/working/boeings/package_caches/R/librar
 export RENV_PATHS_CACHE=/nemo/stp/babs/working/boeings/package_caches/renv/cache/
 export RENV_PATHS_ROOT=/nemo/stp/babs/working/boeings/package_caches/renv/
 cd $PROJECT
-which claude && claude --version                    # ~/.local/bin/claude once updated, else /usr/local/bin/claude
+command -v claude && claude --version                    # ~/.local/bin/claude once updated, else /usr/local/bin/claude
 
 # --- connect this container to Claude Science ---
 # In your LOCAL browser: claude.ai/science -> open a Claude Science chat, send a message,
@@ -435,7 +435,7 @@ export RENV_PATHS_LIBRARY=/nemo/stp/babs/working/boeings/package_caches/R/librar
 export RENV_PATHS_CACHE=/nemo/stp/babs/working/boeings/package_caches/renv/cache/
 export RENV_PATHS_ROOT=/nemo/stp/babs/working/boeings/package_caches/renv/
 cd $PROJECT
-which claude && claude --version                    # ~/.local/bin/claude once updated, else /usr/local/bin/claude
+command -v claude && claude --version                    # ~/.local/bin/claude once updated, else /usr/local/bin/claude
 
 # --- first time only: sign in (headless node) ---
 claude
@@ -480,7 +480,7 @@ export RENV_PATHS_LIBRARY=/nemo/stp/babs/working/boeings/package_caches/R/librar
 export RENV_PATHS_CACHE=/nemo/stp/babs/working/boeings/package_caches/renv/cache/
 export RENV_PATHS_ROOT=/nemo/stp/babs/working/boeings/package_caches/renv/
 cd $PROJECT
-which claude && claude --version                    # ~/.local/bin/claude once updated, else /usr/local/bin/claude
+command -v claude && claude --version                    # ~/.local/bin/claude once updated, else /usr/local/bin/claude
 
 claude remote-control        # sign in first as in 4.2 if you haven't yet
 #   prints a session URL -- open it in your LOCAL browser, or find the
@@ -555,6 +555,7 @@ pip install -r venv.lock                     # or restore from the lock file
 | No R kernel in Jupyter | Install `IRkernel` as in [step 1.6](#16-install-the-r-kernel-for-jupyter). |
 | R cannot find packages | The `export R_LIBS_USER` / `RENV_PATHS_*` block was not run in *this* shell. |
 | Home quota full, or Claude fails to start | Move `~/.claude` and `~/.local/share/claude` to scratch as in [step 1.5](#15-move-claudes-data-off-your-home-quota). |
+| `which: Illegal option --` inside the container | NEMO's login shell exports a `which` function written for Rocky Linux's `which`; Ubuntu's in the container rejects its options. Use `command -v <program>` instead, or run `unset -f which` once in the container shell. |
 | `claude-update` / `claude-which`: command not found | These are runscript actions: use `singularity run $SIF claude-update` from outside the container, or the in-shell equivalents in [4.0](#40-one-time-preparation). |
 | `Not logged in · Please run /login` | Sign in once: run `claude`, then `/login` ([4.2](#42-claude-code-in-the-terminal-cli-running-in-the-container)). |
 | `claude: command not found` | You are on the v3 image. Use the v4 image, or run `singularity run $SIF claude-update` once ([4.0](#40-one-time-preparation)). |
