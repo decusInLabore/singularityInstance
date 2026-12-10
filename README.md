@@ -37,6 +37,8 @@ can change without rebuilding the image.
 
 ## Quick reference
 
+> **Dedicated node (e.g. babs003)?** Use the [short route](#short-route-a-dedicated-node-such-as-babs003) instead: `ml Singularity/3.6.4` → `singularity shell ... $SIF` → `claude`.
+
 Jupyter needs a port forward; Claude does not — the container connects *out* to Claude over
 HTTPS, and you use Claude in your normal browser tab at claude.ai.
 
@@ -323,7 +325,33 @@ window 1. Each block is complete and can be copied as is; replace `<username>`/`
 ### Short route: a dedicated node such as babs003
 
 If you have access to a permanent group node (e.g. `babs003.nemo.thecrick.org`), you can skip
-`screen`, `srun` and the SSH hop to a compute node and run everything there directly:
+`screen`, `srun` and the SSH hop to a compute node, and run Claude there directly. This is the
+sequence tested on babs003 with the v4 image.
+
+**Once per user** (on babs003, outside the container):
+
+```bash
+ssh <username>@babs003.nemo.thecrick.org
+ml Singularity/3.6.4
+SIF=/flask/apps/containers/all-singularity-images/r450.python310.ubuntu.22.04.v4.sif
+
+# 1. Keep Claude's data on /nemo, not in the small home (step 1.5)
+for d in .claude .local/share/claude; do
+    target=/nemo/stp/babs/working/boeings/claude/claude-data/$d
+    mkdir -p "$target" "$(dirname ~/$d)"
+    if [ -d ~/$d ] && [ ! -L ~/$d ]; then
+        cp -a ~/$d/. "$target"/ && rm -rf ~/$d
+    fi
+    [ -L ~/$d ] || ln -s "$target" ~/$d
+done
+
+# 2. Install the self-updating copy of Claude Code into ~/.local/bin
+singularity run --bind /nemo:/nemo,/camp:/camp $SIF claude-update
+singularity run --bind /nemo:/nemo,/camp:/camp $SIF claude-which
+#   -> Active binary: /camp/home/<username>/.local/bin/claude
+```
+
+**Every time:**
 
 ```bash
 ssh <username>@babs003.nemo.thecrick.org
@@ -331,15 +359,28 @@ cd $PROJECT
 ml Singularity/3.6.4
 SIF=/flask/apps/containers/all-singularity-images/r450.python310.ubuntu.22.04.v4.sif
 singularity shell --bind /nemo:/nemo,/camp:/camp,/flask:/flask $SIF
-claude                       # Claude Code CLI; first time: sign in (see 4.2)
-# or: claude remote-control  # Claude Code in the browser (4.3)
-# or: paste the Add compute command from claude.ai/science (4.1)
+
+# inside the container (Apptainer> prompt)
+command -v claude && claude --version   # do NOT use `which` here (see Troubleshooting)
+claude                                  # Claude Code CLI
+# or: claude remote-control             # Claude Code in the browser at claude.ai/code (4.3)
+# or: paste the Add compute command from claude.ai/science (Claude Science, 4.1)
 ```
 
-Do [step 1.5](#15-move-claudes-data-off-your-home-quota) and [4.0](#40-one-time-preparation)
-once beforehand. Activate the venv and set the `RENV_PATHS_*` variables as in
-[2.4](#24-tunnel-in-and-enter-the-container) if Claude should use your project's R and Python
-packages. The node is shared with your group, so keep heavy jobs on Slurm.
+The first time `claude` runs it reports *Not logged in*: sign in with `/login`, open the
+printed URL in your local browser, approve, and paste the code back. The sign-in is stored in
+`~/.claude` (now on `/nemo`) and persists across sessions.
+
+Notes:
+
+- `claude-update` and `claude-which` work only with `singularity run` from outside the
+  container; inside `singularity shell` they are *command not found* (see [4.0](#40-one-time-preparation)).
+- Activate the venv and set the `RENV_PATHS_*` variables as in
+  [2.4](#24-tunnel-in-and-enter-the-container) before `claude` if Claude should use your
+  project's R and Python packages.
+- The node is shared with your group, so keep heavy jobs on Slurm.
+- Until the v4 image is published under `/flask`, use the test build:
+  `SIF=/nemo/stp/babs/working/boeings/projects/boeings/stefan.boeing/singularity_test/build_v4/r450.python310.ubuntu.22.04.v4.sif`
 
 ### 4.0 One-time preparation
 
