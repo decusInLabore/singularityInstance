@@ -63,7 +63,7 @@ Substitute your own where they differ:
 
 ```bash
 # Institute image (no download needed)
-# v4 = Claude Code; update this path once the v4 image is published
+# v4 = Claude Code (current)
 SIF=/flask/apps/containers/all-singularity-images/r450.python310.ubuntu.22.04.v4.sif
 # v3 = legacy claude-science image
 # SIF=/flask/apps/containers/all-singularity-images/r450.python310.ubuntu.22.04.v3.sif
@@ -99,7 +99,8 @@ demo/
 **Option A — use the institute path (recommended, no download):**
 
 ```
-/flask/apps/containers/all-singularity-images/r450.python310.ubuntu.22.04.v3.sif
+/flask/apps/containers/all-singularity-images/r450.python310.ubuntu.22.04.v4.sif   # current, Claude Code
+/flask/apps/containers/all-singularity-images/r450.python310.ubuntu.22.04.v3.sif   # previous, claude-science
 ```
 
 **Option B — pull from DockerHub:**
@@ -107,10 +108,10 @@ demo/
 ```bash
 cd envs
 ml Singularity/3.6.4
-singularity pull docker://boeings/r450.python310.ubuntu.22.04
+singularity pull docker://boeings/r450.python310.ubuntu.22.04:2026.12
 ```
 
-This writes `../envs/r450.python310.ubuntu.22.04_latest.sif` — use that path wherever `$SIF`
+This writes `../envs/r450.python310.ubuntu.22.04_2026.12.sif` — use that path wherever `$SIF`
 appears below.
 
 ### 1.3 Clone the scripts
@@ -127,7 +128,7 @@ Create it **from inside the container**, so it links against the container's Pyt
 ```bash
 ml Singularity/3.6.4
 singularity shell --bind /nemo:/nemo,/camp:/camp,/flask:/flask \
-  /flask/apps/containers/all-singularity-images/r450.python310.ubuntu.22.04.v3.sif
+  /flask/apps/containers/all-singularity-images/r450.python310.ubuntu.22.04.v4.sif
 
 cd $PROJECT/scripts
 python3.10 -m venv ../envs/demo_venv_310
@@ -319,8 +320,8 @@ Every route below starts the same way, in **window 3** of your screen session, w
 interactive job from [step 2.3](#23-claim-an-interactive-compute-node-window-1) running in
 window 1. Each block is complete and can be copied as is; replace `<username>`/`<node_id>`.
 
-> Until the v4 image is published under `/flask`, use the test build:
-> `SIF=/nemo/stp/babs/working/boeings/projects/boeings/stefan.boeing/singularity_test/build_v4/r450.python310.ubuntu.22.04.v4.sif`
+> The v4 image is at `/flask/apps/containers/all-singularity-images/r450.python310.ubuntu.22.04.v4.sif`,
+> and on Docker Hub as `boeings/r450.python310.ubuntu.22.04:2026.12` (see [DOCKERHUB.md](DOCKERHUB.md)).
 
 ### Short route: a dedicated node such as babs003
 
@@ -379,8 +380,6 @@ Notes:
   [2.4](#24-tunnel-in-and-enter-the-container) before `claude` if Claude should use your
   project's R and Python packages.
 - The node is shared with your group, so keep heavy jobs on Slurm.
-- Until the v4 image is published under `/flask`, use the test build:
-  `SIF=/nemo/stp/babs/working/boeings/projects/boeings/stefan.boeing/singularity_test/build_v4/r450.python310.ubuntu.22.04.v4.sif`
 
 ### 4.0 One-time preparation
 
