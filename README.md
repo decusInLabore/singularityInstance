@@ -140,12 +140,12 @@ pip install -r venv.lock
 
 Claude Code keeps its settings, sign-in and session history in `~/.claude`, and its installed
 versions in `~/.local/share/claude` (about 280 MB per version; the installer keeps up to three).
-Both live in your **host** home, because Apptainer bind-mounts it. Point them at scratch
-**before** the first run:
+Both live in your **host** home, because Apptainer bind-mounts it. Point them at large
+storage on `/nemo` **before** the first run:
 
 ```bash
 for d in .claude .local/share/claude; do
-    target=/scratch/$USER/claude-data/$d
+    target=/nemo/stp/babs/working/boeings/claude/claude-data/$d
     mkdir -p "$target" "$(dirname ~/$d)"
     # If it already exists with data in it, move it over first
     if [ -d ~/$d ] && [ ! -L ~/$d ]; then
