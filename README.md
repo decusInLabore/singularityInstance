@@ -320,17 +320,50 @@ window 1. Each block is complete and can be copied as is; replace `<username>`/`
 > Until the v4 image is published under `/flask`, use the test build:
 > `SIF=/nemo/stp/babs/working/boeings/projects/boeings/stefan.boeing/singularity_test/build_v4/r450.python310.ubuntu.22.04.v4.sif`
 
-### 4.0 One-time preparation
+### Short route: a dedicated node such as babs003
 
-Do this once per user, after [step 1.5](#15-move-claudes-data-off-your-home-quota):
+If you have access to a permanent group node (e.g. `babs003.nemo.thecrick.org`), you can skip
+`screen`, `srun` and the SSH hop to a compute node and run everything there directly:
 
 ```bash
+ssh <username>@babs003.nemo.thecrick.org
+cd $PROJECT
 ml Singularity/3.6.4
-# Install the updatable copy of Claude Code into your host home (~/.local/bin/claude).
-# Afterwards it updates itself; the image's copy is only a fallback.
-singularity run --bind /nemo:/nemo,/camp:/camp $SIF claude-update
+SIF=/flask/apps/containers/all-singularity-images/r450.python310.ubuntu.22.04.v4.sif
+singularity shell --bind /nemo:/nemo,/camp:/camp,/flask:/flask $SIF
+claude                       # Claude Code CLI; first time: sign in (see 4.2)
+# or: claude remote-control  # Claude Code in the browser (4.3)
+# or: paste the Add compute command from claude.ai/science (4.1)
+```
+
+Do [step 1.5](#15-move-claudes-data-off-your-home-quota) and [4.0](#40-one-time-preparation)
+once beforehand. Activate the venv and set the `RENV_PATHS_*` variables as in
+[2.4](#24-tunnel-in-and-enter-the-container) if Claude should use your project's R and Python
+packages. The node is shared with your group, so keep heavy jobs on Slurm.
+
+### 4.0 One-time preparation
+
+Do this once per user, after [step 1.5](#15-move-claudes-data-off-your-home-quota).
+
+`claude-update` and `claude-which` are **runscript actions**, not commands: use them with
+`singularity run $SIF ...` from *outside* the container. Inside a `singularity shell` they give
+`command not found`; use the equivalents in the second block instead.
+
+```bash
+# From outside the container (login/compute node shell):
+ml Singularity/3.6.4
+singularity run --bind /nemo:/nemo,/camp:/camp $SIF claude-update   # install updatable copy to ~/.local/bin/claude
 singularity run --bind /nemo:/nemo,/camp:/camp $SIF claude-which    # -> Active binary: ~/.local/bin/claude
 ```
+
+```bash
+# The same from inside `singularity shell` (Apptainer> prompt):
+curl -fsSL https://claude.ai/install.sh | bash   # = claude-update
+hash -r; command -v claude; claude --version     # = claude-which
+```
+
+Then sign in once (see [4.2](#42-claude-code-in-the-terminal-cli-running-in-the-container)):
+`claude` reports *Not logged in · Please run /login* until you do.
 
 ### 4.1 Claude Science in Claude (browser), running on the container
 
@@ -463,8 +496,9 @@ The image contains a fallback copy at `/usr/local/bin/claude`. The copy in your 
 itself up to date; `claude update` forces an update and `claude-which` shows which copy runs:
 
 ```bash
-singularity run --bind /nemo:/nemo,/camp:/camp $SIF claude-which
-claude update                # inside the container
+singularity run --bind /nemo:/nemo,/camp:/camp $SIF claude-which   # outside the container
+command -v claude; claude --version                                # inside the container
+claude update                                                      # inside the container
 ```
 
 The *Add compute* connection for Claude Science also installs into your home folder; re-run
@@ -521,6 +555,8 @@ pip install -r venv.lock                     # or restore from the lock file
 | No R kernel in Jupyter | Install `IRkernel` as in [step 1.6](#16-install-the-r-kernel-for-jupyter). |
 | R cannot find packages | The `export R_LIBS_USER` / `RENV_PATHS_*` block was not run in *this* shell. |
 | Home quota full, or Claude fails to start | Move `~/.claude` and `~/.local/share/claude` to scratch as in [step 1.5](#15-move-claudes-data-off-your-home-quota). |
+| `claude-update` / `claude-which`: command not found | These are runscript actions: use `singularity run $SIF claude-update` from outside the container, or the in-shell equivalents in [4.0](#40-one-time-preparation). |
+| `Not logged in · Please run /login` | Sign in once: run `claude`, then `/login` ([4.2](#42-claude-code-in-the-terminal-cli-running-in-the-container)). |
 | `claude: command not found` | You are on the v3 image. Use the v4 image, or run `singularity run $SIF claude-update` once ([4.0](#40-one-time-preparation)). |
 | Machine doesn't appear in **Add compute**, or stops responding | Run the *Add compute* command again in window 3. Check that the compute node has outbound HTTPS (see [4.1](#41-claude-science-in-claude-browser-running-on-the-container)) and that the `srun` job is still running. |
 | *Add compute* asks for `sudo` to install bubblewrap | Shouldn't happen inside the v4 image (bubblewrap 0.12 is built in). Check you are inside the container (`bwrap --version`). |
